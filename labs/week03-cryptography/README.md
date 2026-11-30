@@ -2,14 +2,22 @@
 
 **OWASP 2025:** A04 Cryptographic Failures · **CWE:** CWE-327, CWE-916, CWE-330, CWE-321 (key case of CWE-798)
 
+## Class and assessment contract
+
+**Contact time: 150 minutes** = quiz/review 10 + explanation/demo 15 + supervised practical 100 + debrief/reasoning 20 + evidence/exit 5. Build the lab image and pull the Week 2 scanner images before class. In class you do Tasks 0–6; Task 7 is optional homework.
+
+**This week everyone does everything.** Complete the common practical 60 points plus **both** written sections, 40 points in total: **Conventional** = Part 2 written questions + Part 4 reflection, and **AIR-Sec** = Audit-the-AI + Explain-in-Plain-English + Prompt Problem. There is no odd/even split this week; the worksheet totals 100. Each of the twelve individual teaching worksheets contributes `score / 100 × 2.5` course points.
+
+Your instructor may ask you to show or repeat any step. This only checks that the work is yours; it does not change the score. Write which AI tool you used, if any, on the answer sheet.
+
 ## ✅ This week — what to do
-1. **Before class** — Docker Desktop working (Week 1 *Lab 0*); the Week 2 images still pulled (`semgrep/semgrep`, `zricethezav/gitleaks`), plus `docker pull python:3.12-slim`; skim last week's recap.
-2. **Slides, then class** — read `slides/week03.md` and answer the worksheet's **Part 2** before class; class opens with the weekly quiz (~10 min) and a short explanation + demo (~15 min).
-3. **Lab (in class)** — play this week's game, then complete **Worksheet 3** (`worksheet.md`, Parts 1–4, incl. *Audit the AI* + *EiPE/Prompt*). Kickoff: `docker compose up`. Part 3 marks the core tasks (in class) and the optional bonus task (homework).
-4. **Submit before the next class** (homework included) — worksheet PDF → `learn.zcr.ai/submit` · code → GitHub · weekly quiz → `learn.zcr.ai/quiz`. (How: [SUBMISSION.md](../../SUBMISSION.md).)
+1. **Before class** — Docker Desktop working (Week 1 *Lab 0*); keep the Week 2 scanner images (`semgrep/semgrep`, `zricethezav/gitleaks`) and run `docker compose build` in this lab while online. The built `kosen-swsec-week03:local` image contains the pinned Python packages, so class tasks can run without a PyPI download. Skim last week's recap.
+2. **Slides, then class** — prepare the concepts before class. The 150-minute slot includes quiz/review 10, a brief/demo 15, the common practical core 100, debrief 20 and evidence/exit 5.
+3. **Lab (in class)** — complete the bounded common practical core. Baseline behavior (5), scanner observations (10), code review (15), token predictability (10), key-handling analysis (10), student rehash-on-login (30), fixed control checks (20). Then complete both written parts (Conventional and AIR-Sec, 40 points in total), after class if needed.
+4. **Submit before the next class** (homework included) — worksheet PDF → `learn.zcr.ai/submit` · code → GitHub (commit link on branch `wk03`) · weekly quiz → `learn.zcr.ai/quiz`. (How: [SUBMISSION.md](../../SUBMISSION.md).)
 5. **Project** — apply this week's lesson to your [NoteVault project](../../project/README.md) where it fits.
 
-*Time breakdown: [AGENDA.md](../../AGENDA.md). Grading: see the worksheet rubric.*
+*Time breakdown: the class contract above and [Week 3 worksheet](worksheet.md). Grading: see the worksheet rubric.*
 
 ## Objectives
 - Find crypto misuse in application code — with a scanner first, then by reading the code — and know why tools miss some of it.
