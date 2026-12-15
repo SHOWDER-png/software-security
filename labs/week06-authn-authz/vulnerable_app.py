@@ -1,12 +1,18 @@
-"""Deliberately INSECURE — Week 6 Authentication & Access Control. Sandbox only; for authorized lab use."""
+"""Week 6 Authentication & Access Control — FIXED version. Sandbox only; for authorized lab use."""
+import hmac
 import os
+import secrets
+import time
+
 import jwt  # pip install pyjwt
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
-# CWE-321/798: weak, hardcoded HMAC secret — trivially guessable / brute-forceable.
-SECRET = "secret"
+# CWE-321/798 fix: no hard-coded key. Use JWT_SECRET if provided, else a fresh random key per start.
+SECRET = os.environ.get("JWT_SECRET") or secrets.token_urlsafe(32)
+AUDIENCE = "week06-lab"
+TOKEN_TTL = 900  # seconds
 
 FLAG_IDOR = os.environ.get("FLAG_IDOR", "FLAG{idor_demo}")
 FLAG_JWT = os.environ.get("FLAG_JWT", "FLAG{jwt_demo}")
@@ -19,14 +25,48 @@ ORDERS = {
 }
 
 
+def decode_identity(token: str, secret: str, audience: str) -> str:
+    """Authentication: verify the JWT and return its subject, or raise jwt.InvalidTokenError."""
+    payload = jwt.decode(
+        token,
+        secret,
+        algorithms=["HS256"],  # only HS256: rejects alg:none
+        audience=audience,
+        options={"require": ["sub", "exp", "aud"]},
+    )
+    sub = payload.get("sub")
+    if not isinstance(sub, str) or not sub:
+        raise jwt.InvalidTokenError("missing sub")
+    return sub
+
+
+def owns_order(user: str, order: dict) -> bool:
+    """Authorization: deny by default; only the owner may read the order."""
+    return order.get("owner") == user
+
+
+def current_user():
+    """Return the authenticated user name, or None when the request has no valid token."""
+    auth = request.headers.get("Authorization", "")
+    if not auth.startswith("Bearer "):
+        return None
+    token = auth.split(" ", 1)[1].strip()
+    if not token:
+        return None
+    try:
+        return decode_identity(token, SECRET, AUDIENCE)
+    except jwt.InvalidTokenError:
+        return None
+
+
 @app.route("/")
 def index():
     return jsonify(
-        lab="Week 6 — Auth & Access Control (VULNERABLE; sandbox only)",
+        lab="Week 6 — Auth & Access Control (FIXED)",
         endpoints={
             "POST /login": "JSON {user, pw} -> JWT",
-            "GET /api/orders/<id>": "IDOR — no ownership check (try 1 and 2)",
-            "GET /api/admin": "needs an admin JWT (forge a weak token)",
+            "GET /api/orders/<id>": "owner only",
+            "GET /api/admin": "admin only",
         },
     )
 
@@ -36,50 +76,41 @@ def login():
     body = request.get_json(silent=True) or {}
     user = body.get("user")
     pw = body.get("pw")
-    if not isinstance(user, str) or user not in USERS or USERS[user] != pw:
+    ok = (
+        isinstance(user, str)
+        and isinstance(pw, str)
+        and user in USERS
+        and hmac.compare_digest(USERS[user].encode(), pw.encode())
+    )
+    if not ok:
         return jsonify(error="bad credentials"), 401
-    # Token signed with the weak secret; no expiry/audience.
-    token = jwt.encode({"sub": user}, SECRET, algorithm="HS256")
+    now = int(time.time())
+    token = jwt.encode(
+        {"sub": user, "aud": AUDIENCE, "iat": now, "exp": now + TOKEN_TTL},
+        SECRET,
+        algorithm="HS256",
+    )
     return jsonify(token=token)
-
-
-def current_user():
-    auth = request.headers.get("Authorization", "")
-    token = auth.replace("Bearer ", "")
-    # CWE-347: improper signature verification.
-    #   - signature verification is explicitly disabled for 'none', so an
-    #     attacker can submit an UNSIGNED token.
-    #   - the secret is the weak string "secret".
-    # PyJWT requires key=None when the token's own header says alg=none, so the
-    # two accepted algorithms can't share one decode() call.
-    header = jwt.get_unverified_header(token)
-    if header.get("alg") == "none":
-        data = jwt.decode(token, options={"verify_signature": False}, algorithms=["none"])
-    else:
-        data = jwt.decode(token, SECRET, algorithms=["HS256"])
-    return data.get("sub")
 
 
 @app.route("/api/orders/<int:oid>")
 def get_order(oid):
-    try:
-        current_user()  # authenticated, but result is ignored...
-    except jwt.InvalidTokenError:
+    user = current_user()
+    if user is None:
         return jsonify(error="invalid token"), 401
     order = ORDERS.get(oid)
     if not order:
         return jsonify(error="not found"), 404
-    # CWE-639: IDOR — any logged-in user can read ANY order; no ownership check.
+    # CWE-639 fix: ownership check on every object (deny by default).
+    if not owns_order(user, order):
+        return jsonify(error="forbidden"), 403
     return jsonify(order)
 
 
 @app.route("/api/admin")
 def admin():
-    # CWE-347/-639: only "admin" should pass — but forging a JWT (alg:none or the
-    # weak secret) lets any attacker set sub=admin and read the flag.
-    try:
-        user = current_user()
-    except jwt.InvalidTokenError:
+    user = current_user()
+    if user is None:
         return jsonify(error="invalid token"), 401
     if user != "admin":
         return jsonify(error="forbidden"), 403
